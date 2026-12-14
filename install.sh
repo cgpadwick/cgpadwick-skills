@@ -16,7 +16,7 @@ SRC="$REPO_DIR/skills"
 DEST="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"
 MARKER=".installed-by-cgpadwick-skills"
 ACTION=install
-MODE=link
+MODE="link"
 FORCE=0
 DRY=0
 
@@ -24,8 +24,8 @@ usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --copy) MODE=copy ;;
-    --link) MODE=link ;;
+    --copy) MODE="copy" ;;
+    --link) MODE="link" ;;
     --list) ACTION=list ;;
     --uninstall) ACTION=uninstall ;;
     --force) FORCE=1 ;;

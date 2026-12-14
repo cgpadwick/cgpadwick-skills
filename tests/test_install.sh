@@ -2,6 +2,9 @@
 # Tests for the skills' front matter and for install.sh. Runs against a temporary folder, never ~/.claude.
 #   bash tests/test_install.sh
 set -euo pipefail
+# check() runs its condition through eval, so shellcheck cannot see where the variables in those conditions
+# are used.
+# shellcheck disable=SC2034
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 TMP="$(mktemp -d)"
