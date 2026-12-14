@@ -1,0 +1,46 @@
+# Settings for the issue-planner, issue-executor, experiment-planner and execute-experiment-issue skills
+# (https://github.com/cgpadwick/cgpadwick-skills). The skills read every repository-specific value from this
+# file; change values here, never in the skills. Identifiers, paths and commands only: never secrets, and
+# never Project, field or option node IDs (the skills look those up by name).
+# The front matter of .github/ISSUE_TEMPLATE/dev-issue.md must match dev_issues.title_prefix, and the front
+# matter of .github/ISSUE_TEMPLATE/experiment-proposal.md must match title_prefix and label.
+
+github:
+  host: {{HOST}}
+  owner: {{OWNER}}
+  repo: {{REPO}}
+
+project:
+  owner: {{PROJECT_OWNER}}        # user or organization login that owns the Project board
+  number: {{PROJECT_NUMBER}}      # {{PROJECT_TITLE}}
+  status_field: Status
+  statuses:
+    planned: {{STATUS_PLANNED}}           # planners set this when they file an Issue
+    in_progress: {{STATUS_IN_PROGRESS}}   # executors set this when they claim an Issue
+    review: {{STATUS_REVIEW}}             # executors set this when the PR is open
+
+# Experiment Issues (experiment-planner, execute-experiment-issue)
+label: experiment
+title_prefix: "[Experiment] "
+
+paths:
+  experiments_dir: experiments    # write-ups: <dir>/<issue#>-<slug>/, index: <dir>/log.md
+  drafts_dir: .issue-drafts       # deep dive drafts; gitignored
+  worktrees_dir: ../{{REPO}}-worktrees   # one worktree per executed Issue; relative to the main checkout
+
+defaults:
+  # The test suite CI runs. Executors run it as the final check before opening a PR.
+  test_command: '{{TEST_COMMAND}}'
+  # Optional. Prepares a fresh worktree's environment (e.g. 'uv sync', 'npm ci'). Remove the key when the
+  # repository needs no setup; executors then follow the setup AGENTS.md, CLAUDE.md or the README describes.
+  setup_command: '{{SETUP_COMMAND}}'
+
+# Optional: a local Inkwell checkout for reviewing deep dive drafts in the browser. Without it the planners
+# review drafts in chat.
+# inkwell:
+#   path: ~/code/inkwell
+
+# Development Issues (issue-planner, issue-executor)
+dev_issues:
+  title_prefix: "[Dev] "
+  ready_label: agent-ready        # the planner adds it only when the plan passes the executor's readiness check
