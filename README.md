@@ -9,9 +9,9 @@ from an approved plan to a pull request ready for review.
 |---|---|---|
 | `issue-board-setup` | Prepares a repository for the other four skills: config file, issue templates, labels, and a GitHub Project board. Run it once per repository. | `/issue-board-setup` |
 | `issue-planner` | Plans a bug fix, feature, or task with you and files it as a GitHub Issue on the board. | `/issue-planner deep dive the CSV export drops the header row` |
-| `issue-executor` | Implements one planned Issue: writes the tests and the code in a separate git worktree, runs the tests, and opens a PR that closes the Issue. | `/issue-executor #42` |
+| `issue-executor` | Implements one planned Issue: writes the tests and the code in a separate git worktree, runs the tests, has a separate subagent review the change, fixes the problems the review finds, and opens a PR that closes the Issue. | `/issue-executor #42` |
 | `experiment-planner` | Plans an experiment (benchmark, spike, data analysis) with you and files it as a GitHub Issue on the board. | `/experiment-planner deep dive Is library B faster than library A?` |
-| `execute-experiment-issue` | Runs one planned experiment: makes any code changes, runs every variant, saves the raw results, posts a comparison on the Issue, and opens a PR with the results and a write-up. | `/execute-experiment-issue #43` |
+| `execute-experiment-issue` | Runs one planned experiment: makes any code changes and has them reviewed and fixed, runs every variant, saves the raw results, posts a comparison on the Issue, and opens a PR with the results and a write-up. | `/execute-experiment-issue #43` |
 
 You can also ask in plain words ("plan a fix for ...", "implement #42"); Claude picks the matching skill.
 
@@ -27,17 +27,38 @@ You can also ask in plain words ("plan a fix for ...", "implement #42"); Claude 
 2. **Order.** You order the Issues on the board. The skills never set priorities.
 3. **Execute.** The executor repeats the plan back to you and asks for approval once. After that it asks no
    more questions. It assigns the Issue to you, moves the card to "In progress", creates a branch and a git
-   worktree, writes the tests and code, runs the planned checks, pushes, opens the PR, and moves the card to
-   "In review".
+   worktree, writes the tests and code, runs the planned checks, pushes, has the change reviewed and fixes
+   what the review finds, opens the PR, and moves the card to "In review".
 4. **Review.** You review and merge the PR. The executors never merge, close Issues, or push to the default
    branch.
+
+The executors only run checks on the local machine. They stop instead of using remote or rented compute,
+submitting cluster jobs, deploying, or starting long-running jobs such as training runs.
+
+### Code review before the PR
+
+Before an executor opens a PR, it starts a separate subagent to review the change. The subagent gets the
+diff, the plan from the Issue, and a checklist, but not the executor's own notes, so it reads the code
+without the executor's assumptions. It looks for bugs, unmet acceptance criteria, missing or weakened
+tests, changes outside the plan's scope, and broken `AGENTS.md` or `CLAUDE.md` rules. For experiments it
+also looks for code that would make a variant measure something other than what the plan says.
+
+The executor checks each finding against the code, fixes the real ones that fit within the plan's
+**Code Changes** and **Out of Scope**, re-runs the tests, and pushes the fixes. If the fixes changed code, a
+second subagent reviews the whole change again; there is no third round. The PR body lists every finding
+and what happened to it: fixed (with the commit), rejected (with the reason), already present before the
+change, or not fixed because the fix is outside the plan. If a real finding means the change behaves
+wrongly, misses an acceptance criterion, or breaks a repository rule, and the fix is outside the plan, the
+executor stops instead of opening the PR.
+
+`issue-executor` reviews after it pushes the implementation and before it opens the PR.
+`execute-experiment-issue` reviews before it runs any variant, so the results come from the reviewed code.
+
+### Resuming
 
 The executors record each finished step in a hidden marker comment on the Issue. If a run stops or is
 interrupted, `resume #42` continues from the last finished step. `execute-experiment-issue list` shows your
 experiments that are part-way through.
-
-The executors only run checks on the local machine. They stop instead of using remote or rented compute,
-submitting cluster jobs, deploying, or starting long-running jobs such as training runs.
 
 ## Requirements
 
