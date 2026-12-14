@@ -415,9 +415,10 @@ Open PRs with `POST repos/$OWNER/$REPO/pulls` via `--input <json file>`. Every b
      diff holds only the experiment's own commits. Leave `RUN_SHA` untouched. When `$BASE` is not
      `origin/$DEFAULT`, state the base commit in the body, and for a divergent base also state that the PR
      targets `$BASE_BRANCH`.
-   - Body also: summary of code changes (or `No code changes`), test command and result, the code review
-     from the `implemented` comment (each finding with its outcome, and whether the review was independent;
-     link the comment), and the write-up path (or the write-up PR, below). State that the team fills in
+   - Body also: summary of code changes (or `No code changes`), test command and result, the code review,
+     and the write-up path (or the write-up PR, below). For the code review: when E4 ran, give each finding
+     from the `implemented` comment with its outcome and whether the review was independent, and link the
+     comment; when E4 was skipped, write `No code changes to review`. State that the team fills in
      Interpretation and Decision during review.
    - When the Execution Plan's **Out of Scope** forbids merging the experiment code, open it with
      `"draft":true`, prefix the title with `[DO NOT MERGE]`, and state in the body that the branch exists
