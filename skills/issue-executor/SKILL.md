@@ -1,6 +1,6 @@
 ---
 name: issue-executor
-description: "Execute an approved development GitHub Issue (bug, feature, or task) end to end, unsupervised after one up-front plan approval: implement the planned code changes test-first in its own git worktree, run the planned local verification, and open a ready-for-review PR that closes the Issue. Use for 'implement #123', 'execute issue 123', or 'resume #123' on an agent-ready Issue. Resumes a previously stopped execution. For experiment Issues use execute-experiment-issue. The repository must be set up with issue-board-setup."
+description: "Execute an approved development GitHub Issue (bug, feature, or task) end to end, unsupervised after one up-front plan approval: implement the planned code changes test-first in its own git worktree, run the planned local verification, have a separate subagent review the change and fix the problems it finds, and open a ready-for-review PR that closes the Issue. Use for 'implement #123', 'execute issue 123', or 'resume #123' on an agent-ready Issue. Resumes a previously stopped execution. For experiment Issues use execute-experiment-issue. The repository must be set up with issue-board-setup."
 argument-hint: "#<issue-number> | resume #<issue-number>"
 ---
 
@@ -56,9 +56,9 @@ Every comment you post starts with one hidden marker line so a later run can res
 <!-- issue-executor {"step":"<step-name>","branch":"<$BRANCH>", ...} -->
 ```
 
-Step names: `started` (add `"base"`: the full base commit SHA), `implemented` (add `"sha"`), `pr` (add
-`"url"`), `finished`, `stopped` (add `"reason"` and `"at"`: the step that stopped, e.g. `"E1.8"` or
-`"E4"`).
+Step names: `started` (add `"base"`: the full base commit SHA), `implemented` (add `"sha"`), `reviewed` (add
+`"sha"`), `pr` (add `"url"`), `finished`, `stopped` (add `"reason"` and `"at"`: the step that stopped, e.g.
+`"E1.8"` or `"E4"`).
 
 ## E1: Load and validate
 
@@ -87,7 +87,7 @@ Step names: `started` (add `"base"`: the full base commit SHA), `implemented` (a
    (same `branch` and `base`) before doing any further work. If **Code Changes**, **Tests**,
    **Verification**, **Acceptance Criteria**, or **Out of Scope** changed after `implemented`, resume at E4
    and redo every later step; otherwise resume where the markers say. If a PR is already open, update it in
-   E5 rather than opening another.
+   E6 rather than opening another.
 4. Apply plan amendments from Issue comments posted after the Issue was created by the Issue author or a
    repository collaborator (e.g. "also handle the empty-input case"); later comments win. List the
    amendments you applied in your `started` comment.
@@ -213,54 +213,119 @@ holds nothing but those copies.
      **Out of Scope**; otherwise stop with that reason.
 3. **Feature or task:** write the planned tests alongside the implementation, test-first where practical.
 4. Make the planned changes. Respect **Out of Scope**; record any necessary deviation in an Issue comment.
-5. Run every **Verification** command in `$WT`. Tests the plan marks as needing special hardware need that
-   hardware on this machine (check it, e.g. for a CUDA GPU with `nvidia-smi` or the framework's own check);
-   without it, stop with that reason rather than skipping them. When a test fails that this Issue did not
-   add or change, first run it with the **Base check**: if it also fails at `$BASE`, it is pre-existing.
-   Record it for the PR body, do not fix it, and do not count it as an attempt. On any other failure, fix
-   and re-run; each fix-and-rerun is one attempt, and the plan's **Stop Conditions** set the limit
-   (default 3). Never delete, skip, or weaken the assertions of a planned test (above all the reproducing
-   test), and never touch files outside **Code Changes** or against **Out of Scope** to make a test pass;
-   either is a stop with reason `test fix would weaken planned tests or leave scope`.
+5. Run every **Verification** command in `$WT`, then the **final gate**: `defaults.test_command` (the suite CI
+   runs), even when **Verification** already included it. Tests the plan marks as needing special hardware
+   need that hardware on this machine (check it, e.g. for a CUDA GPU with `nvidia-smi` or the framework's own
+   check); without it, stop with that reason rather than skipping them. When a test fails that this Issue did
+   not add or change, first run it with the **Base check**: if it also fails at `$BASE`, it is pre-existing.
+   Record it for the PR body, do not fix it, and do not count it as an attempt. On any other failure, fix and
+   re-run; each fix-and-rerun is one attempt, and the plan's **Stop Conditions** set the limit (default 3).
+   Never delete, skip, or weaken the assertions of a planned test (above all the reproducing test), and never
+   touch files other than those named in **Code Changes** and **Tests**, or anything **Out of Scope**
+   excludes, to make a test pass; either is a stop with reason
+   `test fix would weaken planned tests or leave scope`.
 6. Check every **Acceptance Criteria** item against the code and test results. Any unmet item is either more
    work within the plan or a stop.
 7. Commit with a message `<prefix>: <summary> (#<n>)` (on a resume the branch may already hold the pushed
    implementation: check that it covers the plan, finish anything missing, and still run step 5), push
    (`git push -u origin "$BRANCH"`), record `SHA=$(git rev-parse HEAD)`, and stop if `SHA` is still
-   `$BASE`. Post `implemented` with `"sha"`, the verification commands, and their pass/fail summaries.
+   `$BASE`. Post `implemented` with `"sha"`, the verification commands and the final gate, and their
+   pass/fail summaries.
 
-## E5: PR
+## E5: Review
 
-1. **Final gate:** run `defaults.test_command` (the suite CI runs) in `$WT`, even when **Verification**
-   already included it. Classify and handle failures exactly as E4.5 does: pre-existing failures (also
-   failing at `$BASE`) are reported in the PR body, not fixed; a failure caused by this change is fixed
-   under E4.5's rules (commit, push, update `SHA`).
-2. `PR_BASE` is `$DEFAULT` when `git -C "$WT" merge-base --is-ancestor "$BASE" "origin/$DEFAULT"`
+Before the PR exists, a reviewer that did not write the change reviews it, and you fix the problems it
+finds. Run at most two review rounds. Run the second round only when the first round changed code; it
+reviews the whole change again, not only the fixes. No third round runs.
+
+On resume with an `implemented` marker and no `reviewed` marker, start E5 from round 1. If `$WT` holds
+uncommitted changes from an interrupted round, set them aside first
+(`git -C "$WT" stash push --include-untracked`); fixes that were already pushed are part of the change
+the new round reviews.
+
+Each round:
+
+1. **Review.** Start a new subagent with the Agent tool (a general-purpose agent with no context from
+   this session). Give it only: the path `$WT`; the commands that show the change,
+   `git -C "$WT" diff $BASE..HEAD` and `git -C "$WT" log --oneline $BASE..HEAD`, with `$WT` and `$BASE`
+   written out as the actual path and SHA (the subagent's shell does not have these variables); the amended
+   plan (the Issue body and the amendments applied in E1.4); and the checklist below. Do not give it your
+   own notes or conclusions about the change. Tell it to read the changed files, their callers, and their
+   tests as it needs, to change no files, and to return a list of findings. Each finding has a file, a
+   line, a severity (`blocking` or `minor`), and a concrete failure scenario: the input or state, and the
+   wrong result.
+   `blocking` means wrong behavior, an unmet **Acceptance Criteria** item, or a broken repository rule.
+   Style preferences that no repository rule requires are not findings. The checklist:
+   - correctness bugs in the changed code: wrong logic, inputs or edge cases that are not handled, errors
+     that are caught and hidden, resources that are not released, and callers the change breaks;
+   - each **Acceptance Criteria** item is met by the code and checked by a test;
+   - for `bug`: the fix addresses the confirmed root cause, and the reproducing test fails without the fix;
+   - the planned tests exist and assert the planned behavior; no existing test was deleted, skipped, or
+     weakened;
+   - no change to files other than those named in **Code Changes** and **Tests**, and nothing that
+     **Out of Scope** excludes;
+   - the rules in the repository's `AGENTS.md` and `CLAUDE.md`;
+   - no secrets, scratch files, debug output, or generated artifacts in the commits.
+
+   If you cannot start a subagent, review the change yourself against the same checklist, and record in
+   the `reviewed` comment and the PR body that the review was not independent.
+2. **Verify each finding** against the code before acting on it, because a reviewer can be wrong. Where
+   practical, confirm a reported bug with a test that fails. Record each finding as one of:
+   - `confirmed`;
+   - `rejected`, with the reason it is not a real problem;
+   - `pre-existing`: the same problem exists at `$BASE` in code this change did not touch. Record it; do
+     not fix it.
+3. **Fix** every `confirmed` finding whose fix stays within the files named in **Code Changes** and **Tests**
+   and does not touch anything **Out of Scope** excludes. For a confirmed bug, add a test that fails without
+   the fix, or extend a planned test, when practical. Record a `confirmed` finding that needs a change outside
+   those limits as `not fixed`, with the reason. If such a finding is `blocking`, stop with reason
+   `review finding needs a change outside the plan`.
+4. When the round changed code, run every **Verification** command and the final gate again, and handle
+   failures exactly as E4.5 does, with a new attempt count for this round. Check every
+   **Acceptance Criteria** item again (E4.6). Commit with the message
+   `<prefix>: address review findings (#<n>)`.
+
+After the last round, push `$BRANCH` even when the last round changed nothing (a resumed run may hold review
+fixes that were committed but not pushed), set `SHA=$(git rev-parse HEAD)`, and post `reviewed` with `"sha"`:
+the number of rounds; each finding with its severity and outcome (`fixed` with the commit, `rejected`,
+`pre-existing`, or `not fixed`, each with the reason); whether the review was independent; and the
+verification results after the fixes.
+
+## E6: PR
+
+E6 changes no code, so every commit in the PR has been through E5's review. If `$WT`'s `HEAD` is not the
+`sha` in the latest `reviewed` marker, or `$WT` holds uncommitted changes to tracked files, stop with that
+reason.
+
+1. `PR_BASE` is `$DEFAULT` when `git -C "$WT" merge-base --is-ancestor "$BASE" "origin/$DEFAULT"`
    succeeds. Otherwise `$BASE` carries commits that are not on the default branch, and a PR against it would
    show them as this Issue's changes: push `$BASE` as `BASE_BRANCH=$BRANCH-base`
    (`git -C "$WT" push origin "$BASE:refs/heads/$BASE_BRANCH"`) and set `PR_BASE=$BASE_BRANCH`, so the diff
    holds only this Issue's commits. State the base commit in the body, and that the PR targets
    `$BASE_BRANCH` rather than `$DEFAULT` (so `Closes` will not close the Issue automatically).
-3. Body:
+2. Body:
    - `Closes #<n>` as the first line;
    - summary of changes;
    - for `bug`: the confirmed root cause and the reproducing test;
    - tests added or updated;
-   - each verification command, the final gate, and their results;
+   - each verification command, the final gate, and their results, including pre-existing failures;
+   - the code review (E5): the number of rounds, each finding with its outcome (fixed, with the commit;
+     rejected, pre-existing, or not fixed, with the reason), and whether the review was independent; link
+     the `reviewed` comment;
    - the **Acceptance Criteria** as a checklist, each item checked with a one-line note of how it is met;
    - deviations from the plan, linking their Issue comments.
-4. Look for an existing open PR from the same head
+3. Look for an existing open PR from the same head
    (`GET repos/$OWNER/$REPO/pulls?state=open&head=$OWNER:$BRANCH`). If one exists, update its body
    (`PATCH repos/$OWNER/$REPO/pulls/<pr>`); otherwise open it with `POST repos/$OWNER/$REPO/pulls` via
    `--input <json file>`:
    `{"title":"<Issue title without title_prefix>","head":"$BRANCH","base":"<PR_BASE>","body":"<body>"}`.
    Do not open it as a draft and do not merge it. Post `pr` with the URL.
 
-## E6: Hand off
+## E7: Hand off
 
 1. Set the Project status to the option named `project.statuses.review` with the E2.3 mutation on the item
    chosen in E2, and confirm it by re-running the E2.2 query. If it fails, stop with that reason
-   (`"at":"E6"`).
+   (`"at":"E7"`).
 2. Then post `finished` on the Issue, last: PR URL, `SHA`, verification summary, and the next step: "Team
    reviews PR #<m>; merging it closes this Issue." Leave the worktree in place (the team may review on it);
    report its path.

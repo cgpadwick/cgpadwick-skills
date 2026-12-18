@@ -1,6 +1,6 @@
 ---
 name: execute-experiment-issue
-description: "Execute an approved experiment GitHub Issue end to end, unsupervised after one up-front plan approval: implement any planned code changes with tests, run every variant, save raw results, post the comparison, and open a PR with the code, results, and write-up. Checkpoints progress so an interrupted run (Ctrl-C, closed shell) resumes where it stopped. Use for 'execute #123', 'run experiment issue 123', 'resume #123', or 'list' to show resumable experiments. For bugs, features and tasks use issue-executor. The repository must be set up with issue-board-setup."
+description: "Execute an approved experiment GitHub Issue end to end, unsupervised after one up-front plan approval: implement any planned code changes with tests, have a separate subagent review them and fix the problems it finds before anything runs, run every variant, save raw results, post the comparison, and open a PR with the code, results, and write-up. Checkpoints progress so an interrupted run (Ctrl-C, closed shell) resumes where it stopped. Use for 'execute #123', 'run experiment issue 123', 'resume #123', or 'list' to show resumable experiments. For bugs, features and tasks use issue-executor. The repository must be set up with issue-board-setup."
 argument-hint: "#<issue-number> | resume #<issue-number> | list"
 ---
 
@@ -264,11 +264,51 @@ Skip to E5 when **Code Changes**, apart from an optional **Base commit** line, i
 2. Run the plan's test command (or `defaults.test_command`) in `$WT`. On failure, fix and re-run; the plan's
    stop condition sets the attempt limit (default 3). Never weaken or delete a test to make it pass; on the
    limit, stop.
-3. Commit only when there are changes (on a resume the branch may already hold the pushed implementation:
-   check that it covers the plan, finish anything missing, and still run step 2's tests), push `$BRANCH`
-   (`git push -u origin "$BRANCH"`, a no-op when already pushed), and record `RUN_SHA=$(git rev-parse HEAD)`.
-   Stop if `RUN_SHA` is still `$BASE` after implementing. Otherwise, post `implemented` with `"sha"` set to
-   `RUN_SHA`.
+3. Commit only when there are changes (on a resume the branch may already hold the implementation: check
+   that it covers the plan, finish anything missing, and still run step 2's tests and step 4's review).
+4. **Review** the change before any variant runs, so every variant runs on reviewed code. Run at most two
+   review rounds. Run the second round only when the first round changed code; it reviews the whole change
+   again, not only the fixes. Each round:
+   1. Start a new subagent with the Agent tool (a general-purpose agent with no context from this
+      session). Give it only: the path `$WT`; the commands that show the change,
+      `git -C "$WT" diff $BASE..HEAD` and `git -C "$WT" log --oneline $BASE..HEAD`, with `$WT` and `$BASE`
+      written out as the actual path and SHA (the subagent's shell does not have these variables); the
+      amended plan (the Issue body, the amendments applied in E1.4, and the run-time answers); and the
+      checklist below. Do not
+      give it your own notes or conclusions about the change. Tell it to read the changed files, their
+      callers, and their tests as it needs, to change no files, and to return a list of findings. Each
+      finding has a file, a line, a severity (`blocking` or `minor`), and a concrete failure scenario: the
+      input or state, and the wrong result. `blocking` means wrong behavior, a result that would not measure
+      what the plan says, or a broken repository rule. Style preferences that no repository rule requires
+      are not findings. The checklist:
+      - correctness bugs in the changed code: wrong logic, inputs or edge cases that are not handled, errors
+        that are caught and hidden, resources that are not released, and callers the change breaks;
+      - the code does what **Code Changes** describes, and the planned tests exist and assert it; no
+        existing test was deleted, skipped, or weakened;
+      - anything that would make a variant measure something other than what its Variant Matrix row and
+        the **Method** say: a variant setting the code ignores, state or caches shared between variants,
+        timing that includes setup the Method excludes, or a metric computed differently from **Method**;
+      - no change outside the files in **Code Changes**, and nothing that **Out of Scope** excludes;
+      - the rules in the repository's `AGENTS.md` and `CLAUDE.md`;
+      - no secrets, scratch files, debug output, or generated artifacts in the commits.
+
+      If you cannot start a subagent, review the change yourself against the same checklist, and record in
+      the `implemented` comment and the experiment PR body that the review was not independent.
+   2. Verify each finding against the code before acting on it, because a reviewer can be wrong. Where
+      practical, confirm a reported bug with a test that fails. Record each finding as `confirmed`,
+      `rejected` (with the reason it is not a real problem), or `pre-existing` (the same problem exists at
+      `$BASE` in code this change did not touch; record it, do not fix it).
+   3. Fix every `confirmed` finding whose fix stays within the files in **Code Changes** and does not touch
+      anything **Out of Scope** excludes, adding or extending a test when practical. Record a `confirmed`
+      finding that needs a change outside those limits as `not fixed`, with the reason. If such a finding
+      is `blocking`, stop with reason `review finding needs a change outside the plan`.
+   4. When the round changed code, run step 2's tests again under step 2's rules, with a new attempt count
+      for this round, and commit the fixes.
+5. Push `$BRANCH` (`git push -u origin "$BRANCH"`, a no-op when already pushed) and record
+   `RUN_SHA=$(git rev-parse HEAD)`. Stop if `RUN_SHA` is still `$BASE` after implementing. Otherwise, post
+   `implemented` with `"sha"` set to `RUN_SHA`, the test results, and the review: the number of rounds, each
+   finding with its severity and outcome (`fixed` with the commit, `rejected`, `pre-existing`, or
+   `not fixed`, each with the reason), and whether the review was independent.
 
 ## E5: Run
 
@@ -375,9 +415,11 @@ Open PRs with `POST repos/$OWNER/$REPO/pulls` via `--input <json file>`. Every b
      diff holds only the experiment's own commits. Leave `RUN_SHA` untouched. When `$BASE` is not
      `origin/$DEFAULT`, state the base commit in the body, and for a divergent base also state that the PR
      targets `$BASE_BRANCH`.
-   - Body also: summary of code changes (or `No code changes`), test command and result, and the write-up
-     path (or the write-up PR, below). State that the team fills in Interpretation and Decision during
-     review.
+   - Body also: summary of code changes (or `No code changes`), test command and result, the code review,
+     and the write-up path (or the write-up PR, below). For the code review: when E4 ran, give each finding
+     from the `implemented` comment with its outcome and whether the review was independent, and link the
+     comment; when E4 was skipped, write `No code changes to review`. State that the team fills in
+     Interpretation and Decision during review.
    - When the Execution Plan's **Out of Scope** forbids merging the experiment code, open it with
      `"draft":true`, prefix the title with `[DO NOT MERGE]`, and state in the body that the branch exists
      only to record the code behind `RUN_SHA`.
