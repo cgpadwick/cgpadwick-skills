@@ -17,6 +17,7 @@ Each experiment gets its own folder, and its branch is `experiment/<issue#>-<slu
 ```text
 experiments/<issue#>-<slug>/
   README.md              # the write-up
+  summary.html           # short standalone summary for sharing
   results/<variant>/     # raw outputs, one folder per Variant Matrix row
   compare.*              # optional script that computes the comparison from results/
 ```
@@ -40,6 +41,14 @@ Sections, in order:
 8. **Decision** — `Pending team review`.
 
 The executor never fills in Interpretation or Decision; the team does during PR review.
+
+## Summary (`summary.html`)
+
+A short, self-contained HTML summary of the result for readers outside the team (about three pages), built from the
+template beside the `execute-experiment-issue` skill. Page 1 opens by stating the experiment's goal, the
+question it answers and the answer in plain English, then holds the headline result and the test setup;
+each further page holds one finding, and the last page ends with the caveats. Every number comes from
+`results/` or the comparison. It names no Issue, PR or other experiment, so it can be shared on its own.
 
 ## Log (`log.md`)
 
