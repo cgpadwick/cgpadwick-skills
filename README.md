@@ -80,9 +80,19 @@ git clone https://github.com/cgpadwick/cgpadwick-skills.git ~/code/cgpadwick-ski
 ~/code/cgpadwick-skills/install.sh
 ```
 
-The installer puts one symlink per skill in `~/.claude/skills/` (or `$CLAUDE_CONFIG_DIR/skills/`), so the
-skills are available in every Claude Code session on the machine. Because they are symlinks into the clone,
-`git pull` in the clone updates them. New Claude Code sessions load them.
+The installer detects `claude`, `omp`, `codex`, and `opencode` executables on `PATH` and puts one symlink per
+skill in each agent's user skill directory. Because they are symlinks into the clone, `git pull` in the clone
+updates them. New sessions for those agents load them.
+
+| Agent | User skill directory |
+|---|---|
+| Claude Code | `$CLAUDE_CONFIG_DIR/skills/` or `~/.claude/skills/` |
+| OMP | `~/.omp/agent/skills/` |
+| Codex | `${CODEX_HOME:-~/.codex}/skills/` |
+| OpenCode | `${XDG_CONFIG_HOME:-~/.config}/opencode/skills/` |
+
+If no supported executable is found, the installer falls back to Claude Code. Use `--dest DIR` to install only
+into one explicit directory and bypass detection.
 
 | Command | What it does |
 |---|---|
@@ -91,7 +101,7 @@ skills are available in every Claude Code session on the machine. Because they a
 | `./install.sh --list` | Show which skills are installed and how. |
 | `./install.sh --uninstall` | Remove the skills this installer installed. Leaves every other skill alone. |
 | `./install.sh --force` | If a skill folder with the same name already exists and this installer did not create it, move it to `~/.claude/skills/.backup-cgpadwick-skills/` and install over it. Without `--force` the installer skips that skill and exits with an error. |
-| `./install.sh --dest DIR` | Install into another folder. |
+| `./install.sh --dest DIR` | Install only into another folder, bypassing agent detection. |
 | `./install.sh --dry-run` | Print what would change without changing anything. |
 
 The installer also checks that `git` and `gh` are installed, that `gh` is logged in, and that its token has

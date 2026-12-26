@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
-# Install the skills in this repository as personal Claude Code skills, so every Claude Code session on this
+# Install the skills in this repository as personal skills for detected coding agents, so every session on this
 # machine can use them. By default each skill is a symlink into this checkout, so `git pull` updates them.
 #
-#   ./install.sh               install (symlinks) into ~/.claude/skills
+#   ./install.sh               install (symlinks) for each detected agent
 #   ./install.sh --copy        install copies instead of symlinks (re-run after `git pull` to update)
 #   ./install.sh --list        show what is installed
 #   ./install.sh --uninstall   remove the skills this installer installed
 #
-# Options: --dest DIR (default: $CLAUDE_CONFIG_DIR/skills or ~/.claude/skills), --force (move aside a skill
+# Options: --dest DIR (install only there, bypassing detection), --force (move aside a skill
 # of the same name that this installer did not install), --dry-run, -h/--help.
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 SRC="$REPO_DIR/skills"
 DEST="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills"
+DESTS=()
+AGENTS=()
+DEST_ARG=0
 MARKER=".installed-by-cgpadwick-skills"
 ACTION=install
 MODE="link"
@@ -30,13 +33,46 @@ while [ $# -gt 0 ]; do
     --uninstall) ACTION=uninstall ;;
     --force) FORCE=1 ;;
     --dry-run) DRY=1 ;;
-    --dest) [ $# -ge 2 ] || { echo "--dest needs a directory" >&2; exit 2; }; DEST="$2"; shift ;;
-    --dest=*) DEST="${1#--dest=}" ;;
+    --dest) [ $# -ge 2 ] || { echo "--dest needs a directory" >&2; exit 2; }; DEST="$2"; DEST_ARG=1; shift ;;
+    --dest=*) DEST="${1#--dest=}"; DEST_ARG=1 ;;
     -h|--help) usage; exit 0 ;;
     *) echo "Unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
   shift
 done
+
+dest_for_agent() {
+  case "$1" in
+    claude) AGENT_DEST="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills" ;;
+    omp) AGENT_DEST="$HOME/.omp/agent/skills" ;;
+    codex) AGENT_DEST="${CODEX_HOME:-$HOME/.codex}/skills" ;;
+    opencode) AGENT_DEST="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills" ;;
+  esac
+}
+
+# Detect user-global skill directories from the agent CLIs on PATH. --dest is an explicit override.
+detect_agents() {
+  local agent
+  for agent in claude omp codex opencode; do
+    if command -v "$agent" >/dev/null 2>&1; then
+      dest_for_agent "$agent"
+      AGENTS+=("$agent")
+      DESTS+=("$AGENT_DEST")
+    fi
+  done
+}
+
+if [ "$DEST_ARG" = 1 ]; then
+  AGENTS=(custom)
+  DESTS=("$DEST")
+else
+  detect_agents
+  if [ ${#DESTS[@]} -eq 0 ]; then
+    echo "No supported agent CLI found on PATH; defaulting to Claude Code."
+    AGENTS=(claude)
+    DESTS=("${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills")
+  fi
+fi
 
 run() { if [ "$DRY" = 1 ]; then echo "  (dry run) $*"; else "$@"; fi; }
 
@@ -120,7 +156,7 @@ check_prereqs() {
     echo "  ! gh is not logged in: run 'gh auth login'"; ok=0
   else
     local scopes
-    scopes="$(gh api -i user 2>/dev/null | tr -d '\r' | sed -n 's/^[Xx]-[Oo][Aa]uth-[Ss]copes: //p')"
+    scopes="$(gh api -i user 2>/dev/null | tr -d '\r' | { grep -i '^x-oauth-scopes:' || true; } | cut -d' ' -f2-)"
     if [ -n "$scopes" ] && ! printf '%s\n' "$scopes" | tr ',' '\n' | sed 's/^ *//' | grep -qx project; then
       echo "  ! your gh token lacks the 'project' scope the skills need to update Project boards."
       echo "    Run: gh auth refresh -h github.com -s project"
@@ -133,25 +169,34 @@ check_prereqs() {
 
 case "$ACTION" in
   list)
-    echo "Skills from $REPO_DIR in $DEST:"
-    for s in "${SKILLS[@]}"; do printf '  %-26s %s\n' "$s" "$(state_of "$s")"; done
+    for i in "${!DESTS[@]}"; do
+      DEST="${DESTS[$i]}"
+      echo "Skills from $REPO_DIR for ${AGENTS[$i]} in $DEST:"
+      for s in "${SKILLS[@]}"; do printf '  %-26s %s\n' "$s" "$(state_of "$s")"; done
+    done
     ;;
   uninstall)
-    echo "Removing skills from $DEST:"
-    for s in "${SKILLS[@]}"; do uninstall_one "$s"; done
+    for i in "${!DESTS[@]}"; do
+      DEST="${DESTS[$i]}"
+      echo "Removing skills for ${AGENTS[$i]} from $DEST:"
+      for s in "${SKILLS[@]}"; do uninstall_one "$s"; done
+    done
     ;;
   install)
     SKIPPED=0
-    echo "Installing ${#SKILLS[@]} skills into $DEST ($MODE mode):"
-    run mkdir -p "$DEST"
-    for s in "${SKILLS[@]}"; do install_one "$s"; done
+    for i in "${!DESTS[@]}"; do
+      DEST="${DESTS[$i]}"
+      echo "Installing ${#SKILLS[@]} skills for ${AGENTS[$i]} into $DEST ($MODE mode):"
+      run mkdir -p "$DEST"
+      for s in "${SKILLS[@]}"; do install_one "$s"; done
+    done
     echo "Checking prerequisites:"
     check_prereqs
     echo
     if [ "$SKIPPED" -gt 0 ]; then
       echo "$SKIPPED skill(s) were skipped because a skill of the same name already exists (see above)."
     fi
-    echo "Done. New Claude Code sessions will load these skills."
+    echo "Done. New agent sessions will load these skills."
     echo "In each repository, run the issue-board-setup skill once before planning Issues."
     [ "$SKIPPED" -eq 0 ] || exit 1
     ;;
