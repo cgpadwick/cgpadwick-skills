@@ -156,7 +156,7 @@ check_prereqs() {
     echo "  ! gh is not logged in: run 'gh auth login'"; ok=0
   else
     local scopes
-    scopes="$(gh api -i user 2>/dev/null | tr -d '\r' | grep -i '^x-oauth-scopes:' | cut -d' ' -f2-)"
+    scopes="$(gh api -i user 2>/dev/null | tr -d '\r' | { grep -i '^x-oauth-scopes:' || true; } | cut -d' ' -f2-)"
     if [ -n "$scopes" ] && ! printf '%s\n' "$scopes" | tr ',' '\n' | sed 's/^ *//' | grep -qx project; then
       echo "  ! your gh token lacks the 'project' scope the skills need to update Project boards."
       echo "    Run: gh auth refresh -h github.com -s project"
