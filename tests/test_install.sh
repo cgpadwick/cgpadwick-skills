@@ -82,7 +82,7 @@ agent_bin="$TMP/agent-bin"
 agent_home="$TMP/agent-home"
 test_path="$TMP/test-bin"
 mkdir -p "$agent_bin" "$agent_home" "$test_path"
-for tool in git gh date readlink cp mv rm mkdir find ln basename dirname sed grep cut tr; do
+for tool in bash git gh date readlink cp mv rm mkdir find ln basename dirname sed grep cut tr; do
   tool_path="$(type -P "$tool" 2>/dev/null || true)"
   [ -z "$tool_path" ] || ln -s "$tool_path" "$test_path/$tool"
 done
