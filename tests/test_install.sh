@@ -88,7 +88,7 @@ for tool in git gh date readlink cp mv rm mkdir find ln basename dirname sed gre
 done
 
 agent_install() {
-  if HOME="$agent_home" CLAUDE_CONFIG_DIR= PATH="$agent_bin:$test_path" \
+  if HOME="$agent_home" CLAUDE_CONFIG_DIR='' PATH="$agent_bin:$test_path" \
     bash "$REPO_DIR/install.sh" >"$TMP/agent-out" 2>&1; then
     pass "automatic agent install exits 0"
   else
@@ -110,7 +110,7 @@ check "OpenCode is detected and installed" \
   '[ "$(readlink "$agent_home/.config/opencode/skills/issue-planner")" = "$REPO_DIR/skills/issue-planner" ]'
 check "undetected Claude Code is not installed" '[ ! -e "$agent_home/.claude" ]'
 
-if HOME="$agent_home" CLAUDE_CONFIG_DIR= PATH="$agent_bin:$test_path" \
+if HOME="$agent_home" CLAUDE_CONFIG_DIR='' PATH="$agent_bin:$test_path" \
   bash "$REPO_DIR/install.sh" --list >"$TMP/agent-out" 2>&1; then
   pass "multi-agent list exits 0"
 else
@@ -119,7 +119,7 @@ fi
 check "list includes every detected agent" \
   'grep -q "for omp into\|for omp in" "$TMP/agent-out" && grep -q "for codex in" "$TMP/agent-out" && grep -q "for opencode in" "$TMP/agent-out"'
 
-if HOME="$agent_home" CLAUDE_CONFIG_DIR= PATH="$agent_bin:$test_path" \
+if HOME="$agent_home" CLAUDE_CONFIG_DIR='' PATH="$agent_bin:$test_path" \
   bash "$REPO_DIR/install.sh" --uninstall >"$TMP/agent-out" 2>&1; then
   pass "multi-agent uninstall exits 0"
 else
@@ -132,7 +132,7 @@ mkdir -p "$agent_bin"
 printf '#!/bin/sh\nexit 0\n' > "$agent_bin/codex"
 printf '#!/bin/sh\nexit 0\n' > "$agent_bin/opencode"
 chmod +x "$agent_bin/codex" "$agent_bin/opencode"
-if HOME="$agent_home" CLAUDE_CONFIG_DIR= CODEX_HOME="$agent_home/custom-codex" XDG_CONFIG_HOME="$agent_home/custom-config" \
+if HOME="$agent_home" CLAUDE_CONFIG_DIR='' CODEX_HOME="$agent_home/custom-codex" XDG_CONFIG_HOME="$agent_home/custom-config" \
   PATH="$agent_bin:$test_path" bash "$REPO_DIR/install.sh" >"$TMP/agent-out" 2>&1; then
   pass "custom agent home install exits 0"
 else
@@ -143,7 +143,7 @@ check "Codex honors CODEX_HOME" \
   '[ "$(readlink "$agent_home/custom-codex/skills/issue-planner")" = "$REPO_DIR/skills/issue-planner" ]'
 check "OpenCode honors XDG_CONFIG_HOME" \
   '[ "$(readlink "$agent_home/custom-config/opencode/skills/issue-planner")" = "$REPO_DIR/skills/issue-planner" ]'
-if HOME="$agent_home" CLAUDE_CONFIG_DIR= CODEX_HOME="$agent_home/custom-codex" XDG_CONFIG_HOME="$agent_home/custom-config" \
+if HOME="$agent_home" CLAUDE_CONFIG_DIR='' CODEX_HOME="$agent_home/custom-codex" XDG_CONFIG_HOME="$agent_home/custom-config" \
   PATH="$agent_bin:$test_path" bash "$REPO_DIR/install.sh" --uninstall >"$TMP/agent-out" 2>&1; then
   pass "custom agent home uninstall exits 0"
 else
@@ -155,7 +155,7 @@ rm "$agent_bin/codex" "$agent_bin/opencode"
 
 printf '#!/bin/sh\nexit 0\n' > "$agent_bin/omp"
 chmod +x "$agent_bin/omp"
-if HOME="$agent_home" CLAUDE_CONFIG_DIR= PATH="$agent_bin:$test_path" \
+if HOME="$agent_home" CLAUDE_CONFIG_DIR='' PATH="$agent_bin:$test_path" \
   bash "$REPO_DIR/install.sh" --dest "$TMP/explicit" >"$TMP/agent-out" 2>&1; then
   pass "explicit destination install exits 0"
 else
