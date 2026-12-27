@@ -7,7 +7,7 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, spark]
     steps:
       - uses: actions/checkout@v4
       - name: Lint shell scripts
