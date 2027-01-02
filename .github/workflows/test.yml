@@ -11,6 +11,35 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Lint shell scripts
-        run: shellcheck -S warning install.sh tests/test_install.sh
+        run: shellcheck -S warning install.sh tests/test_install.sh tests/test_hermes_install.sh tests/test_symlink_fallback.sh
       - name: Test skills and installer
-        run: bash tests/test_install.sh
+        run: |
+          bash tests/test_install.sh
+          bash tests/test_hermes_install.sh
+          bash tests/test_symlink_fallback.sh
+  powershell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run PowerShell installer tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tests = Get-ChildItem ./tests/test*.ps1 | Sort-Object Name
+          foreach ($test in $tests) {
+            & pwsh -NoProfile -File $test.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+  powershell51:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Windows PowerShell 5.1 installer tests
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tests = Get-ChildItem ./tests/test*.ps1 | Sort-Object Name
+          foreach ($test in $tests) {
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $test.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }

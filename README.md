@@ -1,6 +1,6 @@
 # cgpadwick-skills
 
-Claude Code skills for planning work as GitHub Issues and having Claude carry out each Issue on its own,
+Skills for planning work as GitHub Issues and having an agent carry out each Issue on its own,
 from an approved plan to a pull request ready for review.
 
 ## The skills
@@ -62,7 +62,7 @@ experiments that are part-way through.
 
 ## Requirements
 
-- [Claude Code](https://code.claude.com).
+- One of [Claude Code](https://code.claude.com), OMP, Codex, OpenCode, or Hermes.
 - git, and a repository hosted on GitHub.
 - The [GitHub CLI](https://cli.github.com) (`gh`), logged in, with a token that has the `repo` and `project`
   scopes. Add the `project` scope with:
@@ -75,14 +75,27 @@ experiments that are part-way through.
 
 ## Install
 
+Both installers detect `claude`, `omp`, `codex`, `opencode`, and `hermes` executables on `PATH`. They put one
+link or marked copy per skill in each detected agent's user skill directory.
+
+### Bash / Git Bash
+
 ```bash
-git clone https://github.com/cgpadwick/cgpadwick-skills.git ~/code/cgpadwick-skills
-~/code/cgpadwick-skills/install.sh
+git clone https://github.com/cgpadwick/cgpadwick-skills.git
+cd cgpadwick-skills
+./install.sh
 ```
 
-The installer detects `claude`, `omp`, `codex`, and `opencode` executables on `PATH` and puts one symlink per
-skill in each agent's user skill directory. Because they are symlinks into the clone, `git pull` in the clone
-updates them. New sessions for those agents load them.
+### PowerShell (Windows)
+
+```powershell
+git clone https://github.com/cgpadwick/cgpadwick-skills.git
+cd cgpadwick-skills
+.\install.ps1
+```
+
+If your execution policy blocks scripts, run `powershell.exe -ExecutionPolicy Bypass -File .\install.ps1` for this
+invocation rather than changing the machine-wide policy.
 
 | Agent | User skill directory |
 |---|---|
@@ -90,21 +103,28 @@ updates them. New sessions for those agents load them.
 | OMP | `~/.omp/agent/skills/` |
 | Codex | `${CODEX_HOME:-~/.codex}/skills/` |
 | OpenCode | `${XDG_CONFIG_HOME:-~/.config}/opencode/skills/` |
+| Hermes | `${HERMES_HOME:-~/.hermes}/skills/` |
 
-If no supported executable is found, the installer falls back to Claude Code. Use `--dest DIR` to install only
-into one explicit directory and bypass detection.
+For a Hermes profile, set `HERMES_HOME` to `~/.hermes/profiles/<profile>` or use an explicit destination.
 
-| Command | What it does |
-|---|---|
-| `./install.sh` | Install as symlinks. |
-| `./install.sh --copy` | Install copies instead. Re-run it after `git pull` to update. |
-| `./install.sh --list` | Show which skills are installed and how. |
-| `./install.sh --uninstall` | Remove the skills this installer installed. Leaves every other skill alone. |
-| `./install.sh --force` | If a skill folder with the same name already exists and this installer did not create it, move it to `~/.claude/skills/.backup-cgpadwick-skills/` and install over it. Without `--force` the installer skips that skill and exits with an error. |
-| `./install.sh --dest DIR` | Install only into another folder, bypassing agent detection. |
-| `./install.sh --dry-run` | Print what would change without changing anything. |
+| Action | Bash | PowerShell |
+|---|---|---|
+| Install links when supported | `./install.sh` | `.\install.ps1 -Link` |
+| Install marked copies | `./install.sh --copy` | `.\install.ps1 -Copy` |
+| List installations | `./install.sh --list` | `.\install.ps1 -List` |
+| Uninstall managed skills | `./install.sh --uninstall` | `.\install.ps1 -Uninstall` |
+| Overwrite foreign skills | `./install.sh --force` | `.\install.ps1 -Force` |
+| Explicit destination | `./install.sh --dest DIR` | `.\install.ps1 -Dest DIR` |
+| Dry run | `./install.sh --dry-run` | `.\install.ps1 -DryRun` |
 
-The installer also checks that `git` and `gh` are installed, that `gh` is logged in, and that its token has
+The Bash installer uses symlinks when available and falls back to marked copies if symlink creation fails. The
+PowerShell installer uses junctions on Windows and symbolic links elsewhere, with the same marked-copy fallback.
+Use the copy option explicitly when you want updates to require a reinstall after `git pull`.
+
+If no supported executable is found, the installer falls back to Claude Code. The skill instructions are still
+written with Bash-based workflow examples; the installers do not translate those instructions into PowerShell.
+
+The Bash installer also checks that `git` and `gh` are installed, that `gh` is logged in, and that its token has
 the `project` scope.
 
 ## Set up a repository
@@ -166,10 +186,19 @@ repository without changes.
 
 ```bash
 bash tests/test_install.sh
+bash tests/test_hermes_install.sh
+bash tests/test_symlink_fallback.sh
 ```
 
-The tests check each skill's front matter and the links between skills, and run the installer against a
-temporary folder. CI also runs `shellcheck`.
+```powershell
+foreach ($test in Get-ChildItem ./tests/test*.ps1 | Sort-Object Name) {
+  pwsh -NoProfile -File $test.FullName
+  if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
+```
+
+The tests check each skill's front matter and the links between skills, and run both installers against temporary
+folders. CI runs `shellcheck`, the Bash tests, and the PowerShell tests on Windows.
 
 ## License
 
