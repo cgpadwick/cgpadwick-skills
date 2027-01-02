@@ -20,6 +20,10 @@ DEST_ARG=0
 MARKER=".installed-by-cgpadwick-skills"
 ACTION=install
 MODE="link"
+LIST_ARG=0
+UNINSTALL_ARG=0
+COPY_ARG=0
+LINK_ARG=0
 FORCE=0
 DRY=0
 
@@ -27,10 +31,10 @@ usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --copy) MODE="copy" ;;
-    --link) MODE="link" ;;
-    --list) ACTION=list ;;
-    --uninstall) ACTION=uninstall ;;
+    --copy) MODE="copy"; COPY_ARG=1 ;;
+    --link) MODE="link"; LINK_ARG=1 ;;
+    --list) ACTION=list; LIST_ARG=1 ;;
+    --uninstall) ACTION=uninstall; UNINSTALL_ARG=1 ;;
     --force) FORCE=1 ;;
     --dry-run) DRY=1 ;;
     --dest) [ $# -ge 2 ] || { echo "--dest needs a directory" >&2; exit 2; }; DEST="$2"; DEST_ARG=1; shift ;;
@@ -41,19 +45,35 @@ while [ $# -gt 0 ]; do
   shift
 done
 
+if [ "$LIST_ARG" = 1 ]; then
+  if [ "$UNINSTALL_ARG" = 1 ] || [ "$COPY_ARG" = 1 ] || [ "$LINK_ARG" = 1 ] || [ "$FORCE" = 1 ]; then
+    echo "--list cannot be combined with --uninstall, install/mode options, or --force" >&2
+    exit 2
+  fi
+fi
+if [ "$COPY_ARG" = 1 ] && [ "$LINK_ARG" = 1 ]; then
+  echo "--copy cannot be combined with --link" >&2
+  exit 2
+fi
+if [ "$UNINSTALL_ARG" = 1 ] && { [ "$COPY_ARG" = 1 ] || [ "$LINK_ARG" = 1 ]; }; then
+  echo "--uninstall cannot be combined with --copy or --link" >&2
+  exit 2
+fi
+
 dest_for_agent() {
   case "$1" in
     claude) AGENT_DEST="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/skills" ;;
     omp) AGENT_DEST="$HOME/.omp/agent/skills" ;;
     codex) AGENT_DEST="${CODEX_HOME:-$HOME/.codex}/skills" ;;
     opencode) AGENT_DEST="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/skills" ;;
+    hermes) AGENT_DEST="${HERMES_HOME:-$HOME/.hermes}/skills" ;;
   esac
 }
 
 # Detect user-global skill directories from the agent CLIs on PATH. --dest is an explicit override.
 detect_agents() {
   local agent
-  for agent in claude omp codex opencode; do
+  for agent in claude omp codex opencode hermes; do
     if command -v "$agent" >/dev/null 2>&1; then
       dest_for_agent "$agent"
       AGENTS+=("$agent")
@@ -83,16 +103,21 @@ for d in "$SRC"/*/; do
 done
 [ ${#SKILLS[@]} -gt 0 ] || { echo "No skills found under $SRC" >&2; exit 1; }
 
-# Prints the state of $DEST/<name>: missing, linked (symlink to this checkout), copied (a copy made by this
-# installer), stale-link (a broken symlink), or other (anything else: not ours, never touched without --force).
+# A marker is ownership evidence only when its single source record names this skill.
+marker_matches_source() {
+  local marker="$1" expected="$2"
+  [ -f "$marker" ] || return 1
+  [ "$(sed -n 's/^source: //p' "$marker")" = "$expected" ]
+}
+
+# Prints the state of $DEST/<name>: missing, linked (an exact symlink to this checkout),
+# copied (a copy made by this installer), or other (anything else: not ours, never touched
+# without --force). Foreign broken links are other, not stale managed links.
 state_of() {
   local dst="$DEST/$1"
   if [ -L "$dst" ]; then
-    if [ "$(readlink "$dst")" = "$SRC/$1" ]; then echo linked
-    elif [ ! -e "$dst" ]; then echo stale-link
-    else echo other
-    fi
-  elif [ -d "$dst" ] && [ -f "$dst/$MARKER" ]; then echo copied
+    if [ "$(readlink "$dst")" = "$SRC/$1" ]; then echo linked; else echo other; fi
+  elif [ -d "$dst" ] && marker_matches_source "$dst/$MARKER" "$SRC/$1"; then echo copied
   elif [ -e "$dst" ]; then echo other
   else echo missing
   fi
@@ -104,9 +129,8 @@ install_one() {
   case "$state" in
     linked)
       if [ "$MODE" = link ]; then echo "  = $name (already linked)"; return; fi
-      run rm "$dst" ;;
+      run rm -f "$dst" ;;
     copied) run rm -rf "$dst" ;;
-    stale-link) run rm "$dst" ;;
     other)
       if [ "$FORCE" != 1 ]; then
         echo "  ! $name: $dst exists and was not installed by this script; skipped (use --force to move it aside)"
@@ -121,8 +145,25 @@ install_one() {
     missing) ;;
   esac
   if [ "$MODE" = link ]; then
-    run ln -s "$src" "$dst"
-    echo "  + $name -> $src"
+    if [ "$DRY" = 1 ]; then
+      run ln -s "$src" "$dst"
+      echo "  + $name -> $src"
+    elif ln -s "$src" "$dst" 2>/dev/null && [ -L "$dst" ]; then
+      echo "  + $name -> $src"
+    else
+      # Some Windows shells report success without creating a symlink.
+      # Remove only the partial destination created by this attempt, then copy.
+      if [ -e "$dst" ] && [ ! -L "$dst" ]; then rm -rf "$dst"; fi
+      run cp -R "$src" "$dst"
+      if [ "$DRY" != 1 ]; then
+        {
+          echo "source: $src"
+          echo "commit: $(git -C "$REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+          echo "installed: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        } > "$dst/$MARKER"
+      fi
+      echo "  + $name (copied; symlink unavailable)"
+    fi
   else
     run cp -R "$src" "$dst"
     if [ "$DRY" != 1 ]; then
@@ -139,9 +180,15 @@ install_one() {
 uninstall_one() {
   local name="$1" dst="$DEST/$1"
   case "$(state_of "$name")" in
-    linked|stale-link) run rm "$dst"; echo "  - $name" ;;
+    linked) run rm -f "$dst"; echo "  - $name" ;;
     copied) run rm -rf "$dst"; echo "  - $name" ;;
-    other) echo "  ! $name: $dst was not installed by this script; left alone" ;;
+    other)
+      if [ "$FORCE" = 1 ] && [ -L "$dst" ] && [ ! -e "$dst" ]; then
+        # A forced uninstall removes only the foreign broken link, never its target.
+        run rm -f "$dst"; echo "  - $name (foreign broken link; forced)"
+      else
+        echo "  ! $name: $dst was not installed by this script; left alone"
+      fi ;;
     missing) echo "  = $name (not installed)" ;;
   esac
 }
