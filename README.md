@@ -51,7 +51,10 @@ change, or not fixed because the fix is outside the plan. If a real finding mean
 wrongly, misses an acceptance criterion, or breaks a repository rule, and the fix is outside the plan, the
 executor stops instead of opening the PR.
 
-`issue-executor` reviews after it pushes the implementation and before it opens the PR.
+`issue-executor` reviews after it pushes the implementation and before it opens the PR. Once the PR is
+open, `/issue-executor address review #42` answers the review comments people or review bots leave on it:
+it checks each finding, fixes the real ones within the plan, replies on each thread and resolves it, and
+leaves anything that needs a decision open for a person. It runs at most two such rounds per Issue.
 `execute-experiment-issue` reviews before it runs any variant, so the results come from the reviewed code.
 
 ### Resuming
