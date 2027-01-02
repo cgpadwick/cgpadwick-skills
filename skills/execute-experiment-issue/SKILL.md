@@ -41,7 +41,7 @@ Use only direct `gh api --hostname <github.host>` REST and GraphQL calls for Git
   item to any status other than the two configured here. Those are team decisions.
 - Never write secrets, tokens, or credentials into results, `run.md`, comments, or commits. Redact them from
   captured environment details and logs.
-- Never commit generated HTML, drafts, or scratch files.
+- Never commit generated HTML, drafts, or scratch files. The E7 `summary.html` is the one exception.
 - Follow the repository's `AGENTS.md` and `CLAUDE.md` rules as well; where they forbid something this skill
   allows, they win.
 
@@ -392,11 +392,41 @@ Follow `$MAIN/$EXP/README.md` (the worktree may be on a base that predates these
 3. Write `$T/$EXP/<n>-<slug>/README.md` with the sections the conventions list. Results come only from
    `results/`; Comparison links the E6 comment; Interpretation and Decision are exactly
    `Pending team review`.
-4. Add the experiment's row to `$T/$EXP/log.md` (verdict, Result Summary `TODO`, Decision `Pending`) only if
+4. Write `$T/$EXP/<n>-<slug>/summary.html`, a short, self-contained summary for sharing outside the team.
+   Aim for about three pages; use fewer when the result is simple, and more only when a finding needs it.
+   Start from `summary-template.html` beside this skill and keep its stylesheet unchanged.
+   - **Goal, question, answer:** page 1 opens with the template's Goal / Question / Answer block. Goal says
+     what the team wanted to achieve, Question the hypothesis in everyday words (what was held fixed and what
+     changed), and Answer the result in plain English a reader outside the field can repeat. Translate the
+     E6 verdict: `succeeded` or `refuted` becomes a plain yes or no with how big the effect is in everyday
+     terms ("about 3 in 4 tasks"), how sure it is, and what to do about it; `inconclusive` says plainly
+     that the experiment could not tell, and why (for example, the difference was too small to separate
+     from noise). Avoid jargon and unexplained abbreviations in all three; keep statistics for the charts.
+   - **Content:** below that block, page 1 holds the headline result on the primary metric, up to three key
+     statistics and the test setup. Each further page holds one finding from the secondary metrics, such as
+     speed, cost or a behavioural observation, and the last page ends with the caveats. When the
+     experiment measured only its primary metric, use the further pages for primary-metric detail (per
+     slice or per variant), the method, or the limitations, state that no secondary metrics were collected,
+     or stop after fewer pages. Every `h1` states that page's finding as one sentence.
+   - **Numbers:** take every number from `results/` or the E6 comparison, and draw bar widths to scale.
+     Report intervals and significance as the comparison does. Never state a difference the comparison
+     calls insignificant as a win.
+   - **Stand-alone:** the reader has no Issue, PR or prior experiment. Name the subject, versions and
+     hardware; do not refer to Issue numbers, other experiments or repository paths.
+   - **Check:** if a headless Chrome or Chromium is available, print the summary to PDF
+     (`--headless=new --no-pdf-header-footer --print-to-pdf=<tmp>.pdf`) and confirm the PDF has exactly one
+     sheet per `.page` section (`pdfinfo`, or count `/Type /Page` objects). When a section spills onto a
+     second sheet, condense it or move content to another page; never shrink the stylesheet's print
+     sizing. Also look at the rendered pages for overlapping or clipped text. Do not commit the PDF or any
+     image.
+   - **Link:** add a line before the write-up's Comparison section: "A short standalone summary for
+     sharing is in [`summary.html`](summary.html) (self-contained; download and open in a browser, or print to
+     PDF)."
+5. Add the experiment's row to `$T/$EXP/log.md` (verdict, Result Summary `TODO`, Decision `Pending`) only if
    it has no row for `#<n>` yet, so a resumed run never adds a second row.
-5. Do not commit any results file larger than 5 MB; leave it out of the commit and record in its `run.md`
+6. Do not commit any results file larger than 5 MB; leave it out of the commit and record in its `run.md`
    where it is stored.
-6. In `$T`, commit `$EXP/<n>-<slug>/` and `$EXP/log.md` (skip the commit when nothing changed), and push.
+7. In `$T`, commit `$EXP/<n>-<slug>/` and `$EXP/log.md` (skip the commit when nothing changed), and push.
 
 ## E8: Pull requests
 
@@ -416,10 +446,10 @@ Open PRs with `POST repos/$OWNER/$REPO/pulls` via `--input <json file>`. Every b
      `origin/$DEFAULT`, state the base commit in the body, and for a divergent base also state that the PR
      targets `$BASE_BRANCH`.
    - Body also: summary of code changes (or `No code changes`), test command and result, the code review,
-     and the write-up path (or the write-up PR, below). For the code review: when E4 ran, give each finding
-     from the `implemented` comment with its outcome and whether the review was independent, and link the
-     comment; when E4 was skipped, write `No code changes to review`. State that the team fills in
-     Interpretation and Decision during review.
+     the write-up path (or the write-up PR, below) and the `summary.html` path. For the code review: when E4
+     ran, give each finding from the `implemented` comment with its outcome and whether the review was
+     independent, and link the comment; when E4 was skipped, write `No code changes to review`. State that
+     the team fills in Interpretation and Decision during review.
    - When the Execution Plan's **Out of Scope** forbids merging the experiment code, open it with
      `"draft":true`, prefix the title with `[DO NOT MERGE]`, and state in the body that the branch exists
      only to record the code behind `RUN_SHA`.

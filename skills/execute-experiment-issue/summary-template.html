@@ -1,0 +1,161 @@
+<!doctype html>
+<!--
+  Template for an experiment's short summary (execute-experiment-issue, E7).
+  Copy to experiments/<issue#>-<slug>/summary.html, replace every {{...}} placeholder, and delete
+  these comments. Keep the stylesheet unchanged. Every number must come from results/ or the
+  comparison comment. Bar widths are percentages of the largest value in the same chart (100% = max).
+  Duplicate or remove .row, .panel and table rows as the data needs; aim for about three .page sections
+  (fewer for a simple result), and number the footers to match.
+  Each page prints as one letter-size portrait sheet; condense content that spills onto a second sheet.
+  Bar colours: #1f5c4a for the winning or baseline variant, #b9b3a6 for the comparison, #8c7a5b for a
+  third variant, #8a3b2a for a bad outcome. Use <b class="neg"> for a stat that is a regression.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{Short title}}</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root { --ink:#1b1b1b; --muted:#6b6b6b; --rule:#d9d6cf; --paper:#fbfaf7; --flint:#1f5c4a; }
+* { box-sizing:border-box; }
+html { background:#ecebe6; }
+body { margin:0; color:var(--ink); font:15px/1.5 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif; font-variant-numeric:tabular-nums; }
+.page { background:var(--paper); width:1000px; min-height:700px; margin:32px auto; padding:56px 64px 64px; position:relative; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.page footer { position:absolute; left:64px; right:64px; bottom:22px; display:flex; justify-content:space-between; font-size:11px; color:var(--muted); border-top:1px solid var(--rule); padding-top:8px; }
+.kicker { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:0 0 10px; }
+h1,h2,h3 { font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif; font-weight:600; letter-spacing:-.01em; margin:0; }
+h1 { font-size:34px; line-height:1.15; max-width:780px; }
+h2 { font-size:22px; margin-bottom:14px; }
+h3 { font-size:15px; margin-bottom:8px; }
+h3 em { font-family:-apple-system,Helvetica,Arial,sans-serif; font-style:normal; font-weight:400; font-size:11px; color:var(--muted); margin-left:4px; }
+.lede { font-size:17px; max-width:780px; margin:14px 0 28px; color:#333; }
+.cols { display:grid; grid-template-columns:1.35fr 1fr; gap:56px; margin-top:12px; }
+.cols.even { grid-template-columns:1.2fr 1fr; }
+.cols.tight { margin-top:28px; gap:40px; }
+.legend { font-size:12px; color:var(--muted); margin-bottom:18px; display:flex; gap:18px; }
+.legend i { display:inline-block; width:10px; height:10px; margin:0 6px -1px 0; }
+.b { height:14px; position:relative; margin:3px 0; min-width:2px; }
+.b span { position:absolute; left:calc(100% + 8px); top:-2px; font-size:12px; white-space:nowrap; color:#333; }
+.b.strong span { font-weight:600; color:var(--ink); }
+.chart .row { display:grid; grid-template-columns:70px 1fr; align-items:center; margin:0 0 14px; }
+.chart .label { font-size:13px; color:var(--muted); }
+.track { margin-right:120px; }
+.grid3 { display:grid; grid-template-columns:repeat(3,1fr); gap:22px 40px; margin-bottom:28px; }
+.panel { border-top:1px solid var(--ink); padding-top:8px; }
+.panel .bars { margin-right:96px; }
+.panel .b { height:12px; margin:5px 0; }
+.stat { border-top:2px solid var(--ink); padding-top:10px; margin-bottom:26px; }
+.stat b { display:block; font-family:"Iowan Old Style",Palatino,Georgia,serif; font-size:40px; font-weight:600; line-height:1; }
+.stat b.neg { color:#8a3b2a; }
+.stat p { margin:6px 0 0; font-size:13px; color:#444; }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+th,td { text-align:right; padding:6px 8px; border-bottom:1px solid var(--rule); }
+th:first-child,td:first-child { text-align:left; padding-left:0; }
+thead th { font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); border-bottom:1px solid var(--ink); }
+td.hi, span.hi { font-weight:600; color:var(--flint); }
+table.setup td { text-align:left; vertical-align:top; }
+table.setup th { text-align:left; }
+table.setup td:first-child { color:var(--muted); width:170px; }
+.setup-h { margin-top:36px; }
+.note { font-size:12px; color:var(--muted); margin-top:8px; }
+.caveat-h { margin-bottom:6px; }
+ul.plain { padding-left:18px; margin:0; font-size:13px; color:#444; }
+ul.plain li { margin-bottom:6px; }
+@media print {
+  html { background:none; }
+  .page { margin:0; box-shadow:none; width:1000px; min-height:1315px; zoom:.8; break-after:page; }
+  .page:last-child { break-after:auto; }
+  @page { size:letter portrait; margin:0; }
+}
+.panel h3 { min-height:40px; }
+h3 em { display:block; margin:0; }
+table.setup thead th { text-align:left; }
+.brief { display:grid; grid-template-columns:110px 1fr; gap:10px 24px; margin:18px 0 30px; max-width:860px; padding:16px 0; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); }
+.brief dt { font-size:11px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); padding-top:4px; }
+.brief dd { margin:0; font-size:15px; color:#333; }
+.brief dd.answer { font-size:17px; font-weight:600; color:var(--ink); }
+</style>
+</head>
+<body>
+
+<section class="page">
+  <p class="kicker">{{Kind of evaluation}} &middot; {{where it ran}} &middot; {{Month Year}}</p>
+  <h1>{{The headline finding, as one sentence a reader can repeat.}}</h1>
+  <dl class="brief">
+    <dt>Goal</dt><dd>{{What the team wanted to achieve, in one plain sentence.}}</dd>
+    <dt>Question</dt><dd>{{The question the experiment answers, in everyday words: what was held fixed and what was changed.}}</dd>
+    <dt>Answer</dt><dd class="answer">{{The E6 verdict in plain English a non-specialist can repeat: yes or no, by how much in everyday terms, how sure, and what to do about it; or, when inconclusive, that the experiment could not tell and why.}}</dd>
+  </dl>
+  <div class="cols">
+    <div class="chart">
+      <h2>{{Primary metric}}</h2>
+      <div class="legend"><span><i style="background:#1f5c4a"></i>{{Variant A}}</span><span><i style="background:#b9b3a6"></i>{{Variant B}}</span></div>
+      <div class="row"><div class="label">{{Slice}}</div><div class="track"><div class="b strong" style="width:{{pct}}%;background:#1f5c4a"><span>{{value}}</span></div><div class="b" style="width:{{pct}}%;background:#b9b3a6"><span>{{value}}</span></div></div></div>
+      <p class="note">{{Sample sizes, intervals, and the significance test used.}}</p>
+    </div>
+    <div>
+      <div class="stat"><b>{{Big number}}</b><p>{{What it is, with its interval or p-value}}</p></div>
+      <div class="stat"><b>{{Big number}}</b><p>{{What it is}}</p></div>
+      <div class="stat"><b>{{Big number}}</b><p>{{What it is}}</p></div>
+    </div>
+  </div>
+  <h2 class="setup-h">Test setup</h2>
+  <table class="setup"><colgroup><col style="width:170px"><col style="width:42%"><col></colgroup>
+    <thead><tr><th></th><th>{{Variant A}}</th><th>{{Variant B}}</th></tr></thead>
+    <tbody>
+      <tr><td>{{Row}}</td><td>{{A value}}</td><td>{{B value}}</td></tr>
+      <tr><td>{{Shared row}}</td><td colspan="2">{{Value common to every variant}}</td></tr>
+    </tbody>
+  </table>
+  <footer><span>{{Short title}} &middot; {{where it ran}} &middot; {{Month Year}}</span><span>1 / 3</span></footer>
+</section>
+
+<section class="page">
+  <p class="kicker">{{Secondary theme, e.g. Speed and cost}}</p>
+  <h1>{{The secondary finding, as one sentence.}}</h1>
+  <p class="lede">{{Two or three sentences explaining it.}}</p>
+  <div class="legend"><span><i style="background:#1f5c4a"></i>{{Variant A}}</span><span><i style="background:#b9b3a6"></i>{{Variant B}}</span></div>
+  <div class="grid3">
+    <div class="panel"><h3>{{Metric}} <em>{{lower is better, or blank}}</em></h3><div class="bars"><div class="b strong" style="width:{{pct}}%;background:#1f5c4a"><span>{{value}}</span></div><div class="b" style="width:{{pct}}%;background:#b9b3a6"><span>{{value}}</span></div></div></div>
+  </div>
+  <table class="compact">
+    <thead><tr><th></th><th>{{Variant A}}</th><th>{{Variant B}}</th><th>change</th></tr></thead>
+    <tbody>
+      <tr><td>{{Metric}}</td><td class="hi">{{value}}</td><td>{{value}}</td><td>{{change}}</td></tr>
+    </tbody>
+  </table>
+  <p class="note">{{How these were measured: repetitions, median or mean, what "too close to call" means.}}</p>
+  <footer><span>{{Short title}} &middot; {{where it ran}} &middot; {{Month Year}}</span><span>2 / 3</span></footer>
+</section>
+
+<section class="page">
+  <p class="kicker">{{Third theme}}</p>
+  <h1>{{The third finding or recommendation, as one sentence.}}</h1>
+  <p class="lede">{{Two or three sentences explaining it.}}</p>
+  <div class="cols even">
+    <div class="chart">
+      <h2>{{Chart title}}</h2>
+      <div class="row" style="grid-template-columns:200px 1fr"><div class="label">{{Label}}</div><div class="track"><div class="b strong" style="width:{{pct}}%;background:#1f5c4a"><span>{{value}}</span></div></div></div>
+    </div>
+    <div>
+      <div class="stat"><b>{{Big number}}</b><p>{{What it is}}</p></div>
+    </div>
+  </div>
+  <div class="cols even tight">
+    <div>
+      <table class="compact">
+        <thead><tr><th></th><th>{{Column}}</th><th>{{Column}}</th></tr></thead>
+        <tbody><tr><td>{{Row}}</td><td>{{value}}</td><td>{{value}}</td></tr></tbody>
+      </table>
+    </div>
+    <div>
+      <h3 class="caveat-h">Caveats</h3>
+      <ul class="plain">
+        <li>{{Every limitation that could change the conclusion: repetitions, confounders, untested settings.}}</li>
+      </ul>
+    </div>
+  </div>
+  <footer><span>{{Short title}} &middot; {{where it ran}} &middot; {{Month Year}}</span><span>3 / 3</span></footer>
+</section>
+
+</body>
+</html>

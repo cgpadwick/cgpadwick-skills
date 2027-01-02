@@ -11,7 +11,7 @@ from an approved plan to a pull request ready for review.
 | `issue-planner` | Plans a bug fix, feature, or task with you and files it as a GitHub Issue on the board. | `/issue-planner deep dive the CSV export drops the header row` |
 | `issue-executor` | Implements one planned Issue: writes the tests and the code in a separate git worktree, runs the tests, has a separate subagent review the change, fixes the problems the review finds, and opens a PR that closes the Issue. | `/issue-executor #42` |
 | `experiment-planner` | Plans an experiment (benchmark, spike, data analysis) with you and files it as a GitHub Issue on the board. | `/experiment-planner deep dive Is library B faster than library A?` |
-| `execute-experiment-issue` | Runs one planned experiment: makes any code changes and has them reviewed and fixed, runs every variant, saves the raw results, posts a comparison on the Issue, and opens a PR with the results and a write-up. | `/execute-experiment-issue #43` |
+| `execute-experiment-issue` | Runs one planned experiment: makes any code changes and has them reviewed and fixed, runs every variant, saves the raw results, posts a comparison on the Issue, and opens a PR with the results, a write-up and a short HTML summary for sharing. | `/execute-experiment-issue #43` |
 
 You can also ask in plain words ("plan a fix for ...", "implement #42"); Claude picks the matching skill.
 
